@@ -9,6 +9,7 @@ env:
   VER: 1.0.4
 jobs:
   mac:
+    if: false   # Mac zips already built and uploaded (run 49292878443)
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +27,7 @@ jobs:
           mkdir src && cd src && unzip -q ../apptronics-desktop-src-$VER.zip && npm ci --no-audit --no-fund
       - name: Build
         working-directory: src
-        run: npx electron-builder --mac dir --${{ matrix.arch }} --config build-unsigned.json
+        run: npx electron-builder --mac dir --${{ matrix.arch }} --config build-unsigned.json --publish never
       - name: Ad-hoc sign, self-test, zip
         working-directory: src
         run: |
@@ -49,7 +50,7 @@ jobs:
           mkdir src && cd src && unzip -q ../apptronics-desktop-src-$VER.zip && npm ci --no-audit --no-fund
       - name: Build AppImage and deb
         working-directory: src
-        run: npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json
+        run: npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json --publish never
       - name: Self-test and upload
         working-directory: src
         run: |
