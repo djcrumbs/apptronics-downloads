@@ -50,7 +50,9 @@ jobs:
           mkdir src && cd src && unzip -q ../apptronics-desktop-src-$VER.zip && npm ci --no-audit --no-fund
       - name: Build AppImage and deb
         working-directory: src
-        run: npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json --publish never
+        run: |
+          npm pkg set homepage=https://apptronics.uk
+          npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json --publish never
       - name: Self-test and upload
         working-directory: src
         run: |
