@@ -1,0 +1,61 @@
+name: Build Apptronics 1.0.4 (Mac and Linux)
+on:
+  push:
+    branches: [build-1.0.4]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  VER: 1.0.4
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64, name: apple-silicon, dir: mac-arm64 }
+          - { runner: macos-15-intel, arch: x64, name: intel, dir: mac }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get source from the draft release
+        run: |
+          gh release download v$VER -R ${{ github.repository }} -p "apptronics-desktop-src-$VER.zip"
+          mkdir src && cd src && unzip -q ../apptronics-desktop-src-$VER.zip && npm ci --no-audit --no-fund
+      - name: Build
+        working-directory: src
+        run: npx electron-builder --mac dir --${{ matrix.arch }} --config build-unsigned.json
+      - name: Ad-hoc sign, self-test, zip
+        working-directory: src
+        run: |
+          A="dist/${{ matrix.dir }}/Apptronics.app"
+          codesign --force --deep --sign - --timestamp=none "$A"
+          codesign --verify --deep --strict --verbose=2 "$A"
+          "$A/Contents/MacOS/Apptronics" --self-test 2>&1 | tee selftest.txt | grep -E "PASS|FAIL|SELF-TEST"
+          grep -q "SELF-TEST OK" selftest.txt
+          ditto -c -k --sequesterRsrc --keepParent "$A" "Apptronics-$VER-mac-${{ matrix.name }}.zip"
+          gh release upload v$VER -R ${{ github.repository }} --clobber "Apptronics-$VER-mac-${{ matrix.name }}.zip"
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get source from the draft release
+        run: |
+          gh release download v$VER -R ${{ github.repository }} -p "apptronics-desktop-src-$VER.zip"
+          mkdir src && cd src && unzip -q ../apptronics-desktop-src-$VER.zip && npm ci --no-audit --no-fund
+      - name: Build AppImage and deb
+        working-directory: src
+        run: npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json
+      - name: Self-test and upload
+        working-directory: src
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2 > /dev/null || sudo apt-get install -y -qq xvfb libfuse2t64 > /dev/null
+          chmod +x dist/*.AppImage
+          xvfb-run -a dist/linux-unpacked/apptronics --no-sandbox --self-test 2>&1 | tee selftest.txt | grep -E "PASS|FAIL|SELF-TEST"
+          grep -q "SELF-TEST OK" selftest.txt
+          ls -la dist
+          gh release upload v$VER -R ${{ github.repository }} --clobber dist/Apptronics-$VER-x86_64.AppImage dist/Apptronics-$VER-amd64.deb
