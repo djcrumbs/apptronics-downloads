@@ -52,6 +52,7 @@ jobs:
         working-directory: src
         run: |
           npm pkg set homepage=https://apptronics.uk
+          node -e "const f='build-unsigned.json',b=require('./'+f);b.publish=null;require('fs').writeFileSync(f,JSON.stringify(b))"
           npx electron-builder --linux AppImage deb --x64 --config build-unsigned.json --publish never
       - name: Self-test and upload
         working-directory: src
